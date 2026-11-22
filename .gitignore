@@ -1,0 +1,8 @@
+# Solo se versionan los archivos públicos aprobados.
+/*
+!/index.html
+!/app.js
+!/config.js
+!/README.md
+!/.gitignore
+!/.nojekyll
