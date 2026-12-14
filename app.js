@@ -188,9 +188,6 @@
     $('drawButton').querySelector('strong').textContent=buttonLabel;
     $('presentDrawButton').querySelector('.present-draw-label').textContent=buttonLabel;
     $('actionNote').textContent=s.carry.length?`${s.carry.length} mantenida(s) · ${n} nueva(s)`:'Hasta 3 tiendas por ronda';
-    $('hintText').textContent=!connected?'Sin conexión a la base de datos compartida.':
-      !editor?'Puedes consultar los resultados; inicia sesión con una cuenta autorizada para editar.':
-      !s.canDraw?'No quedan tiendas pendientes.':'Puedes marcar hasta dos tiendas para mantenerlas en la siguiente ronda.';
     $('historySummary').textContent=s.selected.length+' rondas válidas · '+s.countUsed+' tiendas diferentes seleccionadas';
     if(activeTab==='history')renderHistory();if(activeTab==='centers')renderCenters();
     updateControls();
@@ -213,6 +210,9 @@
   }
   function updateControls() {
     const s=snapshot(data||emptyState());
+    $('hintText').textContent=!connected?'Sin conexión a la base de datos compartida.':
+      !editor?'Puedes consultar los resultados; inicia sesión con una cuenta autorizada para editar.':
+      !s.canDraw?'No quedan tiendas pendientes.':'Puedes marcar hasta dos tiendas para mantenerlas en la siguiente ronda.';
     $('drawButton').disabled = !connected||!editor||busy||!s.canDraw;
     $('presentDrawButton').disabled=$('drawButton').disabled;
     $('undoButton').disabled=!connected||!editor||busy||!s.canUndo;
