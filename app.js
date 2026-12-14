@@ -218,7 +218,7 @@
     $('undoButton').disabled=!connected||!editor||busy||!s.canUndo;
     $('redoButton').disabled=!connected||!editor||busy||!s.canRedo;
     $('editButton').hidden=editor;
-    $('presentEditButton').hidden=editor;
+    $('presentEditButton').hidden=!editor;
     $('signOutButton').hidden=!user;
     $('importButton').hidden=!editor;
     $('modeLabel').textContent=editor?(connected?'EDICIÓN ACTIVA':'EDICIÓN SIN CONEXIÓN'):user?'SIN PERMISO DE EDICIÓN':'SOLO CONSULTA';
@@ -231,7 +231,7 @@
     c.innerHTML='<i></i> '+(connected?'Sorteo online · sincronizado':'Sorteo sin conexión');
   }
   async function refresh(force=false){
-    if(!client||busy)return;
+    if(!client||busy||!editor)return;
     const generation = ++refreshGeneration;
     try{
       const {data:rows,error}=await client.from('sorteo_state').select('revision,state,updated_at').eq('id',1).single();
@@ -239,18 +239,35 @@
       if(error)throw error;if(!validate(rows.state))throw Error('La base de datos contiene un historial inválido.');
       if(force||!data||rows.revision!==rowRevision){data=rows.state;rowRevision=rows.revision;lastPresentationSig=null;render();}
       connected=true;lastSync=Date.now();lastError='';updateControls();
-    }catch(e){if(generation !== refreshGeneration || busy)return;connected=false;lastError=e.message;updateControls();}
+    }catch(e){if(generation !== refreshGeneration || busy)return;connected=false;lastError=e.message;if(e.code==='PGRST116'||e.code==='42501'||e.code==='PGRST301')lock('Sesión no válida.');updateControls();}
+  }
+  function lock(message=''){
+    ++refreshGeneration;editor=false;connected=false;data=null;rowRevision=0;lastPresentationSig=null;
+    modalCallback=null;
+    if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+    if($('modal').open)$('modal').close();
+    document.body.classList.toggle('locked',true);
+    if(!$('loginModal').open)$('loginModal').showModal();
+    $('loginError').textContent=message;
+    render();
   }
   async function refreshAuth(session){
-    const generation = ++authGeneration;
-    user=session?.user||null;editor=false;
-    if(user&&client){
-      try{
-        const {data:record,error}=await client.from('sorteo_editors').select('email').eq('email',user.email.toLowerCase()).maybeSingle();
-        if(generation === authGeneration && !error && record)editor=true;
-      }catch(e){console.warn('No se pudo comprobar el permiso de edición',e);}
-    }
-    lastPresentationSig=null;render();
+    const generation=++authGeneration;
+    user=session?.user||null;
+    if(!user){lock();return;}
+    try{
+      const {data:allowed,error}=await client.rpc('is_sorteo_editor');
+      if(generation!==authGeneration)return;
+      if(error||allowed!==true){lock('No se pudo verificar el acceso.');return;}
+      editor=true;
+      await refresh(true);
+      if(generation!==authGeneration)return;
+      if(!connected){lock('No se pudo conectar. Inténtalo de nuevo.');return;}
+      $('loginPassword').value='';
+      $('loginModal').close();
+      document.body.classList.toggle('locked',false);
+      render();
+    }catch{if(generation===authGeneration)lock('No se pudo conectar con el servidor.');}
   }
   async function save(next,oldRevision){
     if (!validate(next)) throw Error('El historial no es válido.');
@@ -277,22 +294,23 @@
     $('modalBody').innerHTML=`<h2>${escapeHtml(title)}</h2><p>${escapeHtml(body)}</p>`;
     modalCallback=fn;$('modal').showModal();
   }
-  async function login() {
-    if(!client){toast('Primero hay que configurar Supabase.',true);return;}
-    if(user&&!editor){toast('Esta cuenta puede consultar, pero no tiene permiso de edición.',true);return;}
-    if(!user)$('loginModal').showModal();
+  async function signOut(){
+    ++authGeneration;user=null;lock();
+    const {error}=await client.auth.signOut({scope:'local'});
+    if(error)$('loginError').textContent='No se pudo cerrar la sesión. Revisa la conexión.';
   }
-  async function signOut(){if(!client)return;const {error}=await client.auth.signOut();if(error)toast(error.message,true);else{editor=false;user=null;render();toast('Sesión cerrada.');}}
   async function loginSend(e){
-    e.preventDefault();if(!client)return;
-    const email=$('loginEmail').value.trim().toLowerCase();if(!email)return;
+    e.preventDefault();
+    if(!client){$('loginError').textContent='No hay conexión con el servidor.';return;}
+    const name=$('loginName').value.trim().toLowerCase();
     $('loginSubmit').disabled=true;
+    $('loginError').textContent='';
     try{
-      const {error}=await client.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:location.href.split('#')[0]+'#pantalla'}});
+      if(!/^[a-z0-9_-]+$/.test(name))throw Error();
+      const {error}=await client.auth.signInWithPassword({email:name+'@tiendas-ikea.invalid',password:$('loginPassword').value});
       if(error)throw error;
-      $('loginModal').close();toast('Solicitud de acceso aceptada. Comprueba tu correo; la entrega depende del servicio de email.');
-    }catch(err){toast('No se pudo enviar el acceso: '+err.message,true);}
-    finally{$('loginSubmit').disabled=false;}
+    }catch{$('loginError').textContent='No se pudo entrar. Comprueba el usuario y la contraseña.';}
+    finally{$('loginPassword').value='';$('loginSubmit').disabled=false;}
   }
   function download(name,body,type){
     const a=document.createElement('a'),url=URL.createObjectURL(new Blob([body],{type}));
@@ -357,9 +375,9 @@
     $('undoButton').onclick=()=>ask('¿Deshacer extracción?','Esta ronda dejará de contar y sus tiendas nuevas volverán a estar pendientes.',()=>commit('undo'));
     $('redoButton').onclick=()=>commit('redo');
     $('drawArea').addEventListener('click',cardClick);$('presentationCards').addEventListener('click',cardClick);
-    $('editButton').onclick=login;$('presentEditButton').onclick=login;
+    $('presentEditButton').onclick=signOut;
     $('signOutButton').onclick=signOut;$('loginForm').addEventListener('submit',loginSend);
-    $('loginClose').onclick=()=>$('loginModal').close();
+    $('loginModal').addEventListener('cancel',e=>e.preventDefault());lock();
     $('downloadBackup').onclick=backup;
     $('exportHistory').onclick=e=>{e.preventDefault();exportCsv('history');};
     $('exportCenters').onclick=e=>{e.preventDefault();exportCsv('centers');};
@@ -371,12 +389,11 @@
     render();
     if(!validConfig){lastError='Faltan credenciales públicas de configuración';updateControls();return;}
     if(!window.supabase?.createClient){lastError='No se pudo cargar la biblioteca de Supabase';updateControls();toast(lastError,true);return;}
-    client=window.supabase.createClient(cfg.supabaseUrl.replace(/\/$/,''),cfg.supabaseKey.trim());
+    client=window.supabase.createClient(cfg.supabaseUrl.replace(/\/$/,''),cfg.supabaseKey.trim(),{detectSessionInUrl:false});
     const {data:sessionData}=await client.auth.getSession();await refreshAuth(sessionData?.session);
     client.auth.onAuthStateChange((event, session)=>{
-      setTimeout(()=>{refreshAuth(session);},0);
+      if(event!=='INITIAL_SESSION')setTimeout(()=>{refreshAuth(session);},0);
     });
-    await refresh(true);
     setInterval(()=>{if(!document.hidden)refresh();},3000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(true);});
   }

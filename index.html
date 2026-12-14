@@ -198,7 +198,18 @@ body{font-family:'Lato',Arial,sans-serif}.dashboard{grid-template-columns:244px 
 .online-login .login-close{position:absolute;right:17px;top:13px;border:0;background:none;font-size:27px;color:#7e6876}
 .present-card{gap:13px}
 @media(max-width:560px){.present-card{min-height:145px}.present-card .carry-button{font-size:9px;padding:7px}.present-draw-toolbar{margin-top:20px}}
-</style></head><body>
+</style><style>
+body.locked{background:#f8f6f7}
+body.locked>:not(#loginModal){display:none!important}
+#loginModal{margin:auto;color:#20161e;background:white}
+#loginModal::backdrop{background:#f6f3f5}
+#loginModal h2 span{color:#eb8fb7}
+#loginModal input{font:inherit;width:100%;box-sizing:border-box}
+#loginModal button{cursor:pointer}
+#loginModal button:disabled{opacity:.55}
+#loginError{color:#a01644;font-size:14px}
+#loginError:empty{display:none}
+</style></head><body class="locked">
 <div class="app-shell" id="adminApp" hidden>
 <header class="topbar">
 <a class="brand" href="#panel"><strong>tiendas IKEA<span class="brand-dot">.</span></strong><small>SORTEO EN DIRECTO</small></a>
@@ -233,12 +244,12 @@ body{font-family:'Lato',Arial,sans-serif}.dashboard{grid-template-columns:244px 
 <footer class="page-footer"><span>TIENDAS IKEA. / SORTEO ONLINE COMPARTIDO</span><div class="backup-actions"><button id="downloadBackup">↓ Descargar copia JSON</button><span>Datos guardados en Supabase</span></div></footer>
 </main></div></div>
 <section class="presentation" id="presentation"><div class="present-top"><span class="present-logo"><strong>tiendas IKEA<span class="brand-dot">.</span></strong><small>SORTEO EN DIRECTO</small></span><div class="present-top-actions"><span class="live-indicator"><i></i> ACTUALIZACIÓN AUTOMÁTICA</span><button type="button" id="backToPanel" class="back-to-panel">← Panel</button><button id="fullScreenButton" title="Pantalla completa" aria-label="Pantalla completa">⛶</button></div></div>
-<div class="present-body"><div class="present-kicker" id="presentationEvent">FY27 · DG SPAIN MEETING</div><span class="present-round" id="presentationRound">RONDA —</span><h1 id="presentationTitle">LOS PRÓXIMOS EN<br>PRESENTAR SERÁN:</h1><div class="present-cards" id="presentationCards"></div><div class="present-draw-toolbar"><button type="button" class="present-draw-button" id="presentDrawButton" disabled><span class="present-draw-label">Sortear 3 tiendas</span><span class="round-arrow" aria-hidden="true">↗</span></button><button type="button" class="present-edit-button" id="presentEditButton" hidden>Acceder para editar</button></div><div class="present-last" id="presentationLast"></div></div><div class="present-bottom"><span>SORTEO TIENDAS IKEA</span><div><span id="presentationPending">15 PENDIENTES</span><span class="present-separator">/</span><span id="presentationDone">6 YA SELECCIONADAS</span></div></div></section>
+<div class="present-body"><div class="present-kicker" id="presentationEvent">FY27 · DG SPAIN MEETING</div><span class="present-round" id="presentationRound">RONDA —</span><h1 id="presentationTitle">LOS PRÓXIMOS EN<br>PRESENTAR SERÁN:</h1><div class="present-cards" id="presentationCards"></div><div class="present-draw-toolbar"><button type="button" class="present-draw-button" id="presentDrawButton" disabled><span class="present-draw-label">Sortear 3 tiendas</span><span class="round-arrow" aria-hidden="true">↗</span></button><button type="button" class="present-edit-button" id="presentEditButton" hidden>Cerrar sesión</button></div><div class="present-last" id="presentationLast"></div></div><div class="present-bottom"><span>SORTEO TIENDAS IKEA</span><div><span id="presentationPending">15 PENDIENTES</span><span class="present-separator">/</span><span id="presentationDone">6 YA SELECCIONADAS</span></div></div></section>
 <div class="connection-gate" id="connectionGate" hidden><div class="gate-card"><h2>La conexión online <span style="color:#d56598">no está disponible.</span></h2><p>No necesitas seleccionar ningún archivo. Revisa la conexión a Internet o la configuración del servicio de datos compartidos.</p><div class="file-guide">Las tiendas se consultan en Supabase desde esta página web.</div><p class="gate-error" id="gateError"></p><div class="mini">La persona responsable puede revisar la configuración de Supabase.</div></div></div>
 <dialog id="modal" class="modal"><form method="dialog" id="modalForm" class="modal-content"><button type="button" class="modal-close" id="modalClose">×</button><div id="modalBody"></div><div class="modal-buttons"><button type="button" class="modal-cancel" id="modalCancel">Cancelar</button><button type="submit" class="modal-confirm" id="modalConfirm">Confirmar</button></div></form></dialog>
-<dialog id="loginModal" class="online-login"><form id="loginForm" method="dialog"><button type="button" id="loginClose" class="login-close" aria-label="Cerrar">×</button><h2>Acceso para editar</h2><p>Inicia sesión con un correo autorizado. Recibirás un enlace de acceso y podrás sortear, deshacer o mantener tiendas.</p><label for="loginEmail">Correo electrónico</label><input id="loginEmail" type="email" placeholder="correo@empresa.com" autocomplete="email" required><button type="submit" id="loginSubmit">Enviarme el enlace</button></form></dialog>
+<dialog id="loginModal" class="online-login" aria-labelledby="loginTitle"><form id="loginForm"><h2 id="loginTitle">tiendas IKEA<span>.</span></h2><p>Inicia sesión para consultar y gestionar el sorteo.</p><label for="loginName">Usuario</label><input id="loginName" autocomplete="username" autocapitalize="none" required><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required><p role="alert" id="loginError"></p><button type="submit" id="loginSubmit">Entrar</button></form></dialog>
 <div class="toast" id="toast" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
-<script src="./app.js"></script>
+<script src="./app.js?v=privado1"></script>
 </body></html>
