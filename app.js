@@ -46,7 +46,7 @@
       for (const field of ['carried_in','carry_out']) {
         const names = r[field] ?? [];
         if (!Array.isArray(names) || names.length > 2 || new Set(names).size !== names.length ||
-            names.some(n => !r.names.includes(n))) return false;
+            names.some(n => !(field==='carry_out' ? x.centers : r.names).includes(n))) return false;
       }
       if (r.imported && r.status === 'undone') return false;
     }
@@ -56,25 +56,26 @@
         undone.some(id => !x.rounds.some(r => r.id === id && r.status === 'undone'))) return false;
     if (x.carry_names !== undefined && !Array.isArray(x.carry_names)) return false;
     const known = new Set(x.centers.map(normalize));
-    const used = new Set(); let prev = null;
+    const used = new Set(); let prev = null, older = null;
     for (const r of x.rounds.filter(r => r.status === 'selected')) {
       if (!r || !Number.isInteger(r.number) || !Array.isArray(r.names) || r.names.length < 1 || r.names.length > 3) return false;
       if (r.number !== (prev?.number || 0) + 1 || (r.imported && prev && !prev.imported)) return false;
+      if ((r.carry_out||[]).some(n=>!r.names.includes(n) && (r.imported || !prev?.names.includes(n)))) return false;
       const retained = Array.isArray(r.carried_in) ? r.carried_in.map(normalize) : [];
       if (retained.length > 2 || new Set(retained).size !== retained.length) return false;
       if (r.names.some(n => typeof n !== 'string' || !known.has(normalize(n))) ||
           new Set(r.names.map(normalize)).size !== r.names.length) return false;
       for (const name of r.names) {
         const k = normalize(name), wasUsed = used.has(k);
-        if (wasUsed && (!retained.includes(k) || !prev?.names.some(n => normalize(n) === k))) return false;
+        if (wasUsed && (!retained.includes(k) || !(prev?.names.includes(name) || (prev && !prev.imported && older?.names.includes(name) && prev.carry_out?.includes(name))))) return false;
         if (!wasUsed && retained.includes(k)) return false;
         used.add(k);
       }
-      prev = r;
+      older=prev; prev = r;
     }
     const carry = Array.isArray(x.carry_names) ? x.carry_names : [];
     if (carry.length > 2 || new Set(carry.map(normalize)).size !== carry.length) return false;
-    if (carry.some(n => !prev || !prev.names.some(v => normalize(v) === normalize(n)))) return false;
+    if (carry.some(n => !prev || !(prev.names.includes(n) || (!prev.imported && older?.names.includes(n))))) return false;
     return true;
   }
   function snapshot(db) {
@@ -84,12 +85,12 @@
     const last = selected.at(-1) || null;
     const current = last && !last.imported ? last : null;
     const previous = current ? (selected.at(-2)||null) : last;
-    const carry = current ? (db.carry_names || []).filter(n => current.names.includes(n)) : [];
+    const carry = db.carry_names || [];
     const pending = db.centers.filter(n => !used.has(normalize(n)));
     const toDraw = Math.min(3-carry.length, pending.length);
     return {selected,last,current,previous,carry,pending,used,total:db.centers.length,
       countUsed:used.size,canUndo:!!current,canRedo:(db.undone_ids||[]).length>0,
-      nextRound:(last?.number||0)+1,toDraw,canDraw:toDraw>0 || carry.length>0};
+      nextRound:(last?.number||0)+1,toDraw,canDraw:toDraw>0};
   }
   function randBelow(max){
     if(!Number.isInteger(max)||max<1)throw Error('Rango aleatorio inválido');
@@ -113,19 +114,19 @@
       db.carry_names=[];db.undone_ids=[];
       db.events.push({action:'draw',timestamp:now,detail:'Ronda '+s.nextRound+': '+names.join(' / ')+(retained.length?' (mantenidas: '+retained.join(', ')+')':'')});
     } else if (action === 'carry') {
-      if(!s.current) throw Error('Primero debes realizar una extracción nueva.');
-      if(typeof value !== 'string' || !s.current.names.includes(value))throw Error('Esta tienda no está en la ronda actual.');
+      if(!s.last) throw Error('Primero debes realizar una extracción nueva.');
+      if(typeof value !== 'string' || !(s.last.names.includes(value)||s.previous?.names.includes(value)))throw Error('Esta tienda no está en la ronda actual.');
       let next=[...s.carry];
       if(next.includes(value))next=next.filter(n=>n!==value);
       else {if(next.length>=2)throw Error('Puedes mantener un máximo de dos tiendas para la siguiente ronda.');next.push(value);}
-      db.carry_names=next;s.current.carry_out=[...next];db.undone_ids=[];
+      db.carry_names=next;s.last.carry_out=[...next];db.undone_ids=[];
       db.events.push({action:'carry',timestamp:now,detail:value+(next.includes(value)?' mantenida':' deja de estar mantenida')});
     } else if (action === 'undo') {
       if(!s.canUndo)throw Error('No hay una extracción nueva para deshacer.');
       const removed=s.current;removed.status='undone';db.undone_ids.push(removed.id);
       const previous=db.rounds.filter(r=>r.status==='selected').at(-1);
-      db.carry_names=previous&&!previous.imported?[...(removed.carried_in||[])]:[];
-      if(previous&&!previous.imported)previous.carry_out=[...db.carry_names];
+      db.carry_names=previous?[...(removed.carried_in||[])]:[];
+      if(previous)previous.carry_out=[...db.carry_names];
       db.events.push({action:'undo',timestamp:now,detail:'Ronda '+removed.number});
     } else if (action === 'redo') {
       const target=db.rounds.find(r=>r.id===db.undone_ids.at(-1));
@@ -208,7 +209,32 @@
     const filtered=rows.filter(r=>filter==='all'||r.status===filter).sort((a,b)=>a.name.localeCompare(b.name,'es'));
     $('centersList').innerHTML=filtered.map((r,i)=>`<div class="center-row"><span class="center-ord">${String(i+1).padStart(2,'0')}</span><span class="center-name">${escapeHtml(r.name)}</span><span class="center-status ${r.status==='used'?'used':''}">${r.status==='used'?'✓ Seleccionada':'○ Pendiente'}</span><span class="center-round">${r.round?'Ronda '+r.round:'—'}</span></div>`).join('');
   }
+  function renderCarry(current,s){
+    const el=$, norm=normalize, esc=escapeHtml, writeEnabled=editor&&connected, isListed=(n,list)=>list.includes(n);
+    const panel=el('carryPanel');
+    panel.hidden=!current;
+    if(!current)return;
+    const kept=s.carry;
+    const sourceRound=String(current.number).padStart(2,'0');
+    el('carrySource').textContent='· RONDA '+sourceRound;
+    el('carryTitle').textContent=current.imported?'¿Alguna tienda de la ronda anterior no ha presentado?':'¿Alguna tienda no ha presentado?';
+    el('carryDescription').textContent=current.imported
+      ?'La ronda '+sourceRound+' aparece abajo como «Ronda anterior». Marca aquí una o dos tiendas que no llegaron a presentar. Se conservarán para el próximo sorteo.'
+      :'Marca hasta dos tiendas que no hayan presentado, ya sean de esta ronda o de la anterior. Se conservarán para el siguiente sorteo.';
+    el('carryCounter').textContent=kept.length+' de 2';
+    const currentOptions=current.names.map((n,i)=>({name:n,index:i,source:'last',round:current.number}));
+    const previousOptions=current.imported?[]:(s.previous?.names??[])
+      .map((n,i)=>({name:n,index:i,source:'previous',round:s.previous.number}))
+      .filter(o=>!current.names.some(n=>norm(n)===norm(o.name)));
+    el('carryOptions').innerHTML=[...currentOptions,...previousOptions].map(o=>{
+      const active=isListed(o.name,kept),disabled=!writeEnabled||busy||(!active&&kept.length===2);
+      const origin=o.source==='previous'?'De la ronda anterior · '+String(o.round).padStart(2,'0'):'Ronda '+String(o.round).padStart(2,'0');
+      return `<button type="button" class="carry-option ${active?'is-kept':''}" data-carry-source="${o.source}" data-carry-index="${o.index}" aria-pressed="${active}" ${disabled?'disabled':''} title="${!writeEnabled?'Habilita la edición para modificar la selección.':active?'Quitar de las tiendas mantenidas':kept.length===2?'Máximo dos tiendas':''}"><span class="carry-symbol">${active?'✓':'+'}</span><span class="carry-text"><strong>${esc(o.name)}</strong><small>${active?'✓ Se mantiene · '+origin:origin}</small></span></button>`;
+    }).join('');
+    el('carryInfo').textContent=kept.length?`${kept.length} ${kept.length===1?'tienda se mantendrá':'tiendas se mantendrán'} · En la próxima ronda se ${s.toDraw===1?'sorteará 1 tienda nueva':`sortearán ${s.toDraw} tiendas nuevas`}.`:'Si ninguna tienda se mantiene, el próximo sorteo elegirá hasta 3 tiendas nuevas.';
+  }
   function updateControls() {
+    const view=snapshot(data||emptyState()); renderCarry(view.last,view);
     const s=snapshot(data||emptyState());
     $('hintText').textContent=!connected?'Sin conexión a la base de datos compartida.':
       !editor?'Puedes consultar los resultados; inicia sesión con una cuenta autorizada para editar.':
@@ -223,7 +249,7 @@
     $('importButton').hidden=!editor;
     $('modeLabel').textContent=editor?(connected?'EDICIÓN ACTIVA':'EDICIÓN SIN CONEXIÓN'):user?'SIN PERMISO DE EDICIÓN':'SOLO CONSULTA';
     $('modeLabel').classList.toggle('edit',editor);
-    $('fileLabel').textContent='Base de datos online · Supabase';
+    $('fileLabel').textContent='V13 · Base de datos online · Supabase';
     $('syncedLabel').textContent=!validConfig?'Configura config.js para conectar Supabase':
       !connected?'Sin conexión · '+(lastError||'Conectando…'):
       `Sincronizado · versión ${rowRevision} · ${new Intl.DateTimeFormat('es-ES',{hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date(lastSync))}`;
@@ -337,12 +363,19 @@
       if(!match)throw Error('Formato JS desconocido. Importa el JSON o sorteo_datos.js anterior.');
       parsed=JSON.parse(match[1]);
     }
-    parsed.carry_names ||= [];
+    if(parsed.carry_names===undefined){
+      for(const r of parsed.rounds){
+        r.carried_in ??= r.retained_names ?? [];
+        r.carry_out ??= r.next_keep ?? [];
+      }
+      parsed.carry_names=parsed.rounds.filter(r=>r.status==='selected').at(-1)?.carry_out??[];
+    }
+    for(const r of parsed.rounds){delete r.next_keep;delete r.retained_names;}
     if(!validate(parsed))throw Error('El historial importado no es válido.');
     return parsed;
   }
   async function importFile(e){
-    const f=e.target.files[0];e.target.value='';if(!f||!editor)return;
+    const f=e.target.files[0];e.target.value='';if(!f||!editor||!connected||busy)return;
     try{
       if(f.size>1_000_000)throw Error('El archivo supera 1 MB.');
       const parsed=parseImport(await f.text());
@@ -374,6 +407,11 @@
     $('drawButton').onclick=()=>commit('draw');$('presentDrawButton').onclick=()=>commit('draw');
     $('undoButton').onclick=()=>ask('¿Deshacer extracción?','Esta ronda dejará de contar y sus tiendas nuevas volverán a estar pendientes.',()=>commit('undo'));
     $('redoButton').onclick=()=>commit('redo');
+    $('carryOptions').onclick=e=>{
+      const b=e.target.closest('button');if(!b||!data)return;
+      const s=snapshot(data),r=b.dataset.carrySource==='previous'?s.previous:s.last;
+      if(r)commit('carry',r.names[Number(b.dataset.carryIndex)]);
+    };
     $('drawArea').addEventListener('click',cardClick);$('presentationCards').addEventListener('click',cardClick);
     $('presentEditButton').onclick=signOut;
     $('signOutButton').onclick=signOut;$('loginForm').addEventListener('submit',loginSend);

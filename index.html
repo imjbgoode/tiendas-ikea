@@ -209,7 +209,22 @@ body.locked>:not(#loginModal){display:none!important}
 #loginModal button:disabled{opacity:.55}
 #loginError{color:#a01644;font-size:14px}
 #loginError:empty{display:none}
-</style></head><body class="locked">
+</style><style>.carry-panel{margin-top:17px;border:1px solid #edd6e1;background:#fff8fb;border-radius:15px;padding:18px 19px 15px}
+.carry-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.carry-heading h3{font-size:17px;font-weight:850;letter-spacing:-.3px;margin:6px 0 5px}
+.carry-heading p{font-size:11px;color:#82737d;line-height:1.5;margin:0;max-width:700px}
+.carry-counter{flex-shrink:0;font-size:10px;color:#a54c81;background:#ffe5f1;border-radius:20px;padding:9px 12px;font-weight:900}
+.carry-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:17px}
+.carry-option{border:1px solid #ebd5e1;border-radius:12px;background:#fff;min-height:68px;padding:11px 13px;display:flex;align-items:center;gap:9px;text-align:left;color:#2b242a;transition:background .15s,border-color .15s}
+.carry-option:hover:not(:disabled){border-color:#cd73a5;background:#fff0f7}
+.carry-option.is-kept{background:#fce1ee;border-color:#d96ca4}
+.carry-option .carry-symbol{display:grid;place-items:center;border:1px solid #c5aebc;border-radius:6px;width:21px;height:21px;flex:0 0 21px;font-size:15px;color:#b24c86}
+.carry-option.is-kept .carry-symbol{background:#b54882;color:white;border-color:#b54882}
+.carry-option .carry-text{min-width:0;display:flex;flex-direction:column;gap:4px}
+.carry-option .carry-text strong{font-size:12px;overflow-wrap:anywhere}
+.carry-option .carry-text small{font-size:10px;color:#947a89}
+.carry-info{font-size:11px;font-weight:800;color:#ac4c82;margin:12px 0 0;line-height:1.5}
+.carry-panel[hidden]{display:none}@media(max-width:680px){.carry-options{grid-template-columns:1fr}}</style></head><body class="locked">
 <div class="app-shell" id="adminApp" hidden>
 <header class="topbar">
 <a class="brand" href="#panel"><strong>tiendas IKEA<span class="brand-dot">.</span></strong><small>SORTEO EN DIRECTO</small></a>
@@ -229,7 +244,12 @@ body.locked>:not(#loginModal){display:none!important}
 <div class="metric is-pink"><span class="metric-title">PENDIENTES</span><div class="metric-number" id="metricRemaining">—</div><small>Por salir</small></div>
 <div class="metric"><span class="metric-title">RONDAS REALIZADAS</span><div class="metric-number" id="metricRounds">—</div><small>Historial conservado</small></div></div>
 <div class="draw-section"><div class="section-heading"><div><span class="section-kicker">01 / ÚLTIMA EXTRACCIÓN</span><h2>Tiendas seleccionadas</h2></div><span class="round-chip" id="drawRoundChip">RONDA 03</span></div>
-<div id="drawArea" class="draw-area" aria-live="polite"></div><div class="last-row"><span class="last-label">RONDA ANTERIOR</span><div id="lastFinished" class="last-center-items">—</div></div></div>
+<div id="drawArea" class="draw-area" aria-live="polite"></div><div class="carry-panel" id="carryPanel" hidden>
+ <div class="carry-heading"><div><span class="section-kicker">PARA LA SIGUIENTE RONDA <span id="carrySource"></span></span><h3 id="carryTitle">¿Alguna tienda no ha presentado?</h3><p id="carryDescription">Marca hasta dos tiendas para conservarlas en la siguiente ronda. Los otros puestos se sortearán entre las pendientes.</p></div><span id="carryCounter" class="carry-counter">0 de 2</span></div>
+ <div id="carryOptions" class="carry-options"></div>
+ <p class="carry-info" id="carryInfo" aria-live="polite"></p>
+</div>
+<div class="last-row"><span class="last-label">RONDA ANTERIOR</span><div id="lastFinished" class="last-center-items">—</div></div></div>
 <div class="actions-section"><div class="section-heading compact"><div><span class="section-kicker">02 / ACCIONES</span><h2>Control del sorteo</h2></div><span id="actionNote" class="action-note">3 tiendas por ronda</span></div>
 <div class="actions-primary"><button class="action-main" id="drawButton" disabled><span><small>PRÓXIMA EXTRACCIÓN</small><strong>Sortear 3 tiendas</strong></span><span class="round-arrow">↗</span></button></div>
 <div class="actions-secondary"><button id="undoButton" disabled><span>↶</span> Deshacer última extracción</button><button id="redoButton" disabled><span>↷</span> Rehacer extracción</button></div>
@@ -241,7 +261,7 @@ body.locked>:not(#loginModal){display:none!important}
 <section class="tab-panel" id="tab-centers" hidden><div class="page-topline"><span class="eyebrow dark">TIENDAS <span class="eyebrow-star">✳</span> DIRECTORIO DE TIENDAS PARTICIPANTES</span></div>
 <div class="heading-row"><div><h1>Cada tienda <em>cuenta.</em></h1><p class="page-description">Consulta las tiendas pendientes y las ya seleccionadas.</p></div></div>
 <div class="centers-toolbar"><div class="filter-pills"><button data-filter="all" class="selected">Todos <span id="countAll">0</span></button><button data-filter="pending">Pendientes <span id="countPending">0</span></button><button data-filter="used">Ya salieron <span id="countUsed">0</span></button></div><a href="#" class="export-btn" id="exportCenters">↓ Exportar tiendas CSV</a></div><div class="centers-list" id="centersList"></div></section>
-<footer class="page-footer"><span>TIENDAS IKEA. / SORTEO ONLINE COMPARTIDO</span><div class="backup-actions"><button id="downloadBackup">↓ Descargar copia JSON</button><span>Datos guardados en Supabase</span></div></footer>
+<footer class="page-footer"><span>TIENDAS IKEA. / SORTEO ONLINE COMPARTIDO · V13</span><div class="backup-actions"><button id="downloadBackup">↓ Descargar copia JSON</button><span>Datos guardados en Supabase</span></div></footer>
 </main></div></div>
 <section class="presentation" id="presentation"><div class="present-top"><span class="present-logo"><strong>tiendas IKEA<span class="brand-dot">.</span></strong><small>SORTEO EN DIRECTO</small></span><div class="present-top-actions"><span class="live-indicator"><i></i> ACTUALIZACIÓN AUTOMÁTICA</span><button type="button" id="backToPanel" class="back-to-panel">← Panel</button><button id="fullScreenButton" title="Pantalla completa" aria-label="Pantalla completa">⛶</button></div></div>
 <div class="present-body"><div class="present-kicker" id="presentationEvent">FY27 · DG SPAIN MEETING</div><span class="present-round" id="presentationRound">RONDA —</span><h1 id="presentationTitle">LOS PRÓXIMOS EN<br>PRESENTAR SERÁN:</h1><div class="present-cards" id="presentationCards"></div><div class="present-draw-toolbar"><button type="button" class="present-draw-button" id="presentDrawButton" disabled><span class="present-draw-label">Sortear 3 tiendas</span><span class="round-arrow" aria-hidden="true">↗</span></button><button type="button" class="present-edit-button" id="presentEditButton" hidden>Cerrar sesión</button></div><div class="present-last" id="presentationLast"></div></div><div class="present-bottom"><span>SORTEO TIENDAS IKEA</span><div><span id="presentationPending">15 PENDIENTES</span><span class="present-separator">/</span><span id="presentationDone">6 YA SELECCIONADAS</span></div></div></section>
@@ -251,5 +271,5 @@ body.locked>:not(#loginModal){display:none!important}
 <div class="toast" id="toast" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
-<script src="./app.js?v=privado1"></script>
+<script src="./app.js?v=v13-1"></script>
 </body></html>
